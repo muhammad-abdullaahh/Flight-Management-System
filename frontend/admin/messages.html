@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Messages | SkyBound Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] min-h-screen">
+  <header id="admin-header" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/40 backdrop-blur-2xl border-b border-white/10"></header>
+  <div class="flex pt-20 min-h-screen">
+    <aside id="admin-sidebar" class="w-64 border-r border-white/5 hidden lg:flex flex-col p-8 fixed h-[calc(100vh-80px)]"></aside>
+    <main class="flex-1 lg:ml-64 p-10 max-w-7xl mx-auto space-y-10">
+      <h1 class="text-5xl font-black text-white">User <span class="text-indigo-400">Messages</span></h1>
+      <div id="messages-list" class="space-y-6"></div>
+    </main>
+  </div>
+
+  <script>
+    async function loadMessages() {
+      const data = await SkyBound.apiRequest("/api/admin/messages");
+      const list = document.getElementById("messages-list");
+      if (!data.messages.length) {
+        list.innerHTML = `<div class="bg-white/[0.02] border border-white/10 rounded-3xl p-12 text-center text-slate-400">No messages detected.</div>`;
+        return;
+      }
+      list.innerHTML = data.messages.map(m => `
+        <div class="bg-white/[0.03] border border-white/10 rounded-3xl p-8 flex justify-between gap-6">
+          <div class="space-y-2">
+            <p class="text-white font-black">${SkyBound.escapeHtml(m.name)} <span class="text-slate-400 font-normal text-sm">(${SkyBound.escapeHtml(m.email)})</span></p>
+            <p class="text-xs text-indigo-400 font-bold uppercase">${SkyBound.escapeHtml(m.subject)}</p>
+            <p class="text-slate-300 text-sm">${SkyBound.escapeHtml(m.message)}</p>
+          </div>
+          <div class="flex flex-col justify-between items-end">
+            <span class="text-[10px] text-slate-500">${SkyBound.escapeHtml(m.created_at)}</span>
+            <button data-del="${m.id}" class="px-4 py-2 bg-rose-500/10 text-rose-400 rounded-xl text-xs font-bold">Delete</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-del]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("Delete this message?")) return;
+          await SkyBound.apiRequest(`/api/admin/messages/${btn.dataset.del}`, { method: "DELETE" });
+          await loadMessages();
+        });
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(true);
+      if (!user) return;
+      SkyBound.renderAdminShell("messages");
+      await loadMessages();
+    });
+  </script>
+</body>
+</html>

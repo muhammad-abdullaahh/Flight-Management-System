@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Routes | SkyBound</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] font-['Inter'] min-h-screen">
+  <nav id="skybound-nav" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/20 backdrop-blur-xl border-b border-white/5"></nav>
+
+  <main class="pt-32 pb-24 px-8 max-w-7xl mx-auto">
+    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">Explore <span class="text-indigo-400">Routes</span></h1>
+    <p class="text-slate-400 mb-10">Filter active domestic and international flights.</p>
+
+    <form id="search-form" class="bg-[#0a0f1c] border border-white/10 p-6 rounded-3xl mb-12 grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+      <div>
+        <label class="text-[11px] font-black text-white uppercase tracking-widest block mb-2">Origin</label>
+        <input id="origin" class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-5 py-4 text-white text-sm" placeholder="Departure City"/>
+      </div>
+      <div>
+        <label class="text-[11px] font-black text-white uppercase tracking-widest block mb-2">Destination</label>
+        <input id="destination" class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-5 py-4 text-white text-sm" placeholder="Arrival City"/>
+      </div>
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-black py-4 rounded-2xl uppercase tracking-widest text-xs">Refresh Results</button>
+    </form>
+
+    <div class="flex gap-4 mb-10">
+      <button id="tab-national" class="px-6 py-3 rounded-full text-xs font-black uppercase tracking-widest bg-indigo-600 text-white">National Flights</button>
+      <button id="tab-international" class="px-6 py-3 rounded-full text-xs font-black uppercase tracking-widest bg-white/5 text-slate-400">International Flights</button>
+    </div>
+
+    <div id="section-national" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
+    <div id="section-international" class="grid grid-cols-1 md:grid-cols-3 gap-8 hidden"></div>
+  </main>
+
+  <script>
+    function renderCards(el, flights, emptyText) {
+      if (!flights.length) {
+        el.innerHTML = `<p class="text-slate-500 italic col-span-3">${emptyText}</p>`;
+        return;
+      }
+      el.innerHTML = flights.map(f => `
+        <div class="bg-white/[0.03] border border-white/10 rounded-[2rem] p-8 space-y-6">
+          <div class="flex justify-between items-center">
+            <span class="bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-xl text-[10px] font-black uppercase">${SkyBound.escapeHtml(f.flight_number)}</span>
+            <span class="text-xs text-slate-400 uppercase font-bold">${SkyBound.escapeHtml(f.category)}</span>
+          </div>
+          <div class="text-2xl font-black text-white">${SkyBound.escapeHtml(f.origin)} → ${SkyBound.escapeHtml(f.destination)}</div>
+          <div class="flex justify-between items-end">
+            <div>
+              <p class="text-[10px] text-slate-500 uppercase font-bold">Seats</p>
+              <p class="text-white font-bold">${SkyBound.escapeHtml(f.seats_available)} Units</p>
+            </div>
+            <p class="text-3xl font-black text-indigo-400">$${SkyBound.escapeHtml(f.price)}</p>
+          </div>
+          <a href="/book.html?id=${encodeURIComponent(f.id)}" class="block w-full py-4 bg-white/5 border border-white/10 hover:bg-indigo-600 rounded-2xl text-center text-white font-black uppercase tracking-widest text-[10px] no-underline transition-all">
+            Initiate Reservation
+          </a>
+        </div>
+      `).join("");
+    }
+
+    async function loadFlights() {
+      const origin = document.getElementById("origin").value.trim();
+      const dest = document.getElementById("destination").value.trim();
+      const qs = new URLSearchParams({ origin, destination: dest }).toString();
+      const data = await SkyBound.apiRequest(`/api/flights?${qs}`);
+      const national = data.flights.filter(f => ["domestic", "national"].includes((f.category || "").toLowerCase()));
+      const intl = data.flights.filter(f => !["domestic", "national"].includes((f.category || "").toLowerCase()));
+      renderCards(document.getElementById("section-national"), national, "No national routes currently active in this sector.");
+      renderCards(document.getElementById("section-international"), intl, "No international routes currently active in this sector.");
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(false);
+      if (!user) return;
+      SkyBound.renderNavbar("search");
+
+      const params = new URLSearchParams(window.location.search);
+      document.getElementById("origin").value = params.get("origin") || "";
+      document.getElementById("destination").value = params.get("destination") || "";
+
+      document.getElementById("tab-national").addEventListener("click", () => {
+        document.getElementById("section-national").classList.remove("hidden");
+        document.getElementById("section-international").classList.add("hidden");
+        document.getElementById("tab-national").className = "px-6 py-3 rounded-full text-xs font-black uppercase tracking-widest bg-indigo-600 text-white";
+        document.getElementById("tab-international").className = "px-6 py-3 rounded-full text-xs font-black uppercase tracking-widest bg-white/5 text-slate-400";
+      });
+      document.getElementById("tab-international").addEventListener("click", () => {
+        document.getElementById("section-international").classList.remove("hidden");
+        document.getElementById("section-national").classList.add("hidden");
+        document.getElementById("tab-international").className = "px-6 py-3 rounded-full text-xs font-black uppercase tracking-widest bg-indigo-600 text-white";
+        document.getElementById("tab-national").className = "px-6 py-3 rounded-full text-xs font-black uppercase tracking-widest bg-white/5 text-slate-400";
+      });
+
+      document.getElementById("search-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        loadFlights();
+      });
+
+      await loadFlights();
+    });
+  </script>
+</body>
+</html>

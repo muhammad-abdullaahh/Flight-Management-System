@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Booking Logs | SkyBound Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] min-h-screen">
+  <header id="admin-header" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/40 backdrop-blur-2xl border-b border-white/10"></header>
+  <div class="flex pt-20 min-h-screen">
+    <aside id="admin-sidebar" class="w-64 border-r border-white/5 hidden lg:flex flex-col p-8 fixed h-[calc(100vh-80px)]"></aside>
+    <main class="flex-1 lg:ml-64 p-10 max-w-7xl mx-auto space-y-10">
+      <h1 class="text-5xl font-black text-white">Booking <span class="text-cyan-400">Logs</span></h1>
+      <div id="bookings-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+    </main>
+  </div>
+
+  <script>
+    async function loadBookings() {
+      const data = await SkyBound.apiRequest("/api/admin/bookings");
+      document.getElementById("bookings-grid").innerHTML = data.bookings.map(b => `
+        <div class="bg-white/[0.03] border border-white/10 rounded-3xl p-8 space-y-4">
+          <div class="flex justify-between items-center">
+            <p class="font-black text-white text-lg">${SkyBound.escapeHtml(b.user.username)}</p>
+            <span class="px-3 py-1 rounded-xl bg-emerald-400/10 text-emerald-400 text-[10px] font-black uppercase">${SkyBound.escapeHtml(b.status)}</span>
+          </div>
+          <p class="text-xs text-cyan-400 font-bold">${SkyBound.escapeHtml(b.flight.flight_number)} • ${SkyBound.escapeHtml(b.flight.origin)} → ${SkyBound.escapeHtml(b.flight.destination)}</p>
+          <p class="text-xs text-slate-400">Seat ${SkyBound.escapeHtml(b.seat_number)} • ${SkyBound.escapeHtml(b.booking_date)}</p>
+          <div class="flex gap-3 pt-4 border-t border-white/5">
+            <a href="/reservation.html?id=${encodeURIComponent(b.id)}" class="px-3 py-2 bg-cyan-400/10 text-cyan-400 rounded-xl text-xs font-bold no-underline">View</a>
+            <button data-complete="${b.id}" class="px-3 py-2 bg-emerald-400/10 text-emerald-400 rounded-xl text-xs font-bold">Complete</button>
+            <button data-delete="${b.id}" class="px-3 py-2 bg-rose-400/10 text-rose-400 rounded-xl text-xs font-bold">Delete</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-complete]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          await SkyBound.apiRequest(`/api/admin/bookings/${btn.dataset.complete}/complete`, { method: "POST" });
+          await loadBookings();
+        });
+      });
+      document.querySelectorAll("[data-delete]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("Delete this booking?")) return;
+          await SkyBound.apiRequest(`/api/admin/bookings/${btn.dataset.delete}`, { method: "DELETE" });
+          await loadBookings();
+        });
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(true);
+      if (!user) return;
+      SkyBound.renderAdminShell("bookings");
+      await loadBookings();
+    });
+  </script>
+</body>
+</html>

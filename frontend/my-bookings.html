@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Travel Cockpit | SkyBound</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] font-['Inter'] min-h-screen">
+  <nav id="skybound-nav" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/20 backdrop-blur-xl border-b border-white/5"></nav>
+
+  <main class="pt-32 pb-24 px-8 max-w-7xl mx-auto">
+    <h1 class="text-5xl font-black text-white tracking-tighter mb-10">My <span class="text-indigo-400">Dashboard</span></h1>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+      <div class="lg:col-span-2 space-y-6">
+        <h2 class="text-2xl font-black text-white">My Bookings</h2>
+        <div id="bookings-list" class="space-y-6"></div>
+      </div>
+      <div class="space-y-6">
+        <h2 class="text-2xl font-black text-white">Notifications</h2>
+        <div id="notifications-list" class="bg-white/[0.02] border border-white/10 rounded-[2rem] p-6 space-y-4"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(false);
+      if (!user) return;
+      SkyBound.renderNavbar("my_bookings");
+
+      const data = await SkyBound.apiRequest("/api/bookings");
+      const bList = document.getElementById("bookings-list");
+      const nList = document.getElementById("notifications-list");
+
+      if (!data.bookings.length) {
+        bList.innerHTML = `<div class="bg-white/[0.02] border border-white/10 rounded-[2rem] p-12 text-center">
+          <p class="text-slate-400 mb-6">You have no active flight bookings scheduled at this time.</p>
+          <a href="/search.html" class="px-8 py-4 bg-indigo-600 text-white rounded-2xl text-xs font-black uppercase tracking-widest no-underline">Book a Flight</a>
+        </div>`;
+      } else {
+        bList.innerHTML = data.bookings.map(b => `
+          <div class="bg-white/[0.02] border border-white/10 rounded-[2rem] p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+            <div>
+              <h3 class="text-2xl font-black text-white">${SkyBound.escapeHtml(b.flight.origin)} → ${SkyBound.escapeHtml(b.flight.destination)}</h3>
+              <p class="text-xs text-slate-400 mt-1">${SkyBound.escapeHtml(b.flight.flight_number)} • Seat ${SkyBound.escapeHtml(b.seat_number)} • ${SkyBound.escapeHtml(b.booking_date)}</p>
+            </div>
+            <div class="flex items-center gap-4">
+              <span class="px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest ${b.status === 'Confirmed' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-indigo-500/10 text-indigo-400'}">${SkyBound.escapeHtml(b.status)}</span>
+              <a href="/reservation.html?id=${encodeURIComponent(b.id)}" class="px-5 py-3 rounded-xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest no-underline">Ticket</a>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      if (!data.notifications.length) {
+        nList.innerHTML = `<p class="text-slate-500 text-sm">No active signals.</p>`;
+      } else {
+        nList.innerHTML = data.notifications.map(n => `
+          <div class="border-b border-white/5 pb-3 last:border-none">
+            <p class="text-slate-300 text-sm">${SkyBound.escapeHtml(n.message)}</p>
+            <p class="text-[10px] text-slate-500 mt-1">${SkyBound.escapeHtml(n.created_at)}</p>
+          </div>
+        `).join("");
+      }
+    });
+  </script>
+</body>
+</html>

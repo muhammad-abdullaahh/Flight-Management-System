@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Register | SkyBound</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] font-['Inter'] min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-md bg-white/[0.03] border border-white/10 p-10 rounded-[2.5rem] space-y-6">
+    <a href="/index.html" class="text-purple-400 font-black text-2xl tracking-tighter no-underline block">SKYBOUND</a>
+    <h1 class="text-4xl font-black text-white">Join the Fleet</h1>
+    <div id="reg-error" class="hidden p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold"></div>
+    <form id="reg-form" class="space-y-4">
+      <input id="full_name" required placeholder="Full Name" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+      <input id="username" required placeholder="Username" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+      <input id="email" type="email" required placeholder="Email Address" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+      <input id="password" type="password" minlength="8" required placeholder="Password (min 8 chars)" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+      <button type="submit" class="w-full py-4 bg-purple-600 hover:bg-purple-500 text-white rounded-2xl font-black uppercase tracking-widest text-xs">Confirm Enrollment</button>
+    </form>
+    <p class="text-sm text-slate-400 text-center">Already enrolled? <a href="/login.html" class="text-purple-400 font-bold no-underline">Sign In</a></p>
+  </div>
+
+  <script>
+    document.getElementById("reg-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("reg-error");
+      errEl.classList.add("hidden");
+      try {
+        const data = await SkyBound.apiRequest("/api/auth/register", {
+          method: "POST",
+          body: {
+            full_name: document.getElementById("full_name").value.trim(),
+            username: document.getElementById("username").value.trim(),
+            email: document.getElementById("email").value.trim(),
+            password: document.getElementById("password").value,
+          },
+        });
+        SkyBound.setAuth(data.token, data.user);
+        window.location.href = "/index.html";
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>

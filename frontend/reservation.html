@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reservation Detail | SkyBound</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] font-['Inter'] min-h-screen">
+  <nav id="skybound-nav" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/20 backdrop-blur-xl border-b border-white/5"></nav>
+
+  <main class="pt-32 pb-24 px-8 max-w-4xl mx-auto">
+    <a href="/my-bookings.html" class="text-indigo-400 text-xs font-bold uppercase tracking-widest no-underline">← Back to Dashboard</a>
+    <div id="detail-container" class="mt-6 bg-white/[0.02] border border-white/10 rounded-[2.5rem] p-10">Loading reservation...</div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(false);
+      if (!user) return;
+      SkyBound.renderNavbar("my_bookings");
+
+      const id = new URLSearchParams(window.location.search).get("id");
+      const container = document.getElementById("detail-container");
+      try {
+        const data = await SkyBound.apiRequest(`/api/reservations/${encodeURIComponent(id)}`);
+        const b = data.booking;
+        container.innerHTML = `
+          <div class="flex justify-between items-center mb-8">
+            <h1 class="text-4xl font-black text-white">Reservation #${SkyBound.escapeHtml(b.id)}</h1>
+            <span class="px-5 py-2 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-black uppercase">${SkyBound.escapeHtml(b.status)}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 py-6 border-y border-white/10">
+            <div><p class="text-[10px] text-slate-500 uppercase font-bold">Origin</p><p class="text-2xl font-black text-white">${SkyBound.escapeHtml(b.flight.origin)}</p><p class="text-xs text-slate-400">${SkyBound.escapeHtml(b.flight.departure_time)}</p></div>
+            <div class="text-center"><p class="text-[10px] text-slate-500 uppercase font-bold">Flight</p><p class="text-xl font-black text-indigo-400">${SkyBound.escapeHtml(b.flight.flight_number)}</p><p class="text-xs text-slate-400">Seat ${SkyBound.escapeHtml(b.seat_number)}</p></div>
+            <div class="md:text-right"><p class="text-[10px] text-slate-500 uppercase font-bold">Destination</p><p class="text-2xl font-black text-white">${SkyBound.escapeHtml(b.flight.destination)}</p><p class="text-xs text-slate-400">${SkyBound.escapeHtml(b.flight.arrival_time)}</p></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6">
+            <div><p class="text-[10px] text-slate-500 uppercase font-bold">Passenger</p><p class="text-white font-bold">${SkyBound.escapeHtml(b.passenger.username)}</p><p class="text-slate-400 text-sm">${SkyBound.escapeHtml(b.passenger.email)}</p></div>
+            <div class="md:text-right"><p class="text-[10px] text-slate-500 uppercase font-bold">Total Payment</p><p class="text-3xl font-black text-indigo-400">$${SkyBound.escapeHtml(b.flight.price)}</p></div>
+          </div>
+          <div class="pt-8"><button onclick="window.print()" class="px-6 py-3 bg-white/10 rounded-xl text-white text-xs font-black uppercase tracking-widest">Print Boarding Pass</button></div>
+        `;
+      } catch (err) {
+        container.innerHTML = `<p class="text-rose-400">${SkyBound.escapeHtml(err.message)}</p>`;
+      }
+    });
+  </script>
+</body>
+</html>

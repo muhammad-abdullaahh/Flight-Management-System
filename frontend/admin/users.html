@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>User Access | SkyBound Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] min-h-screen">
+  <header id="admin-header" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/40 backdrop-blur-2xl border-b border-white/10"></header>
+  <div class="flex pt-20 min-h-screen">
+    <aside id="admin-sidebar" class="w-64 border-r border-white/5 hidden lg:flex flex-col p-8 fixed h-[calc(100vh-80px)]"></aside>
+    <main class="flex-1 lg:ml-64 p-10 max-w-7xl mx-auto space-y-10">
+      <h1 class="text-5xl font-black text-white">User <span class="text-cyan-400">Access</span></h1>
+      <div id="users-grid" class="grid grid-cols-1 md:grid-cols-4 gap-6"></div>
+    </main>
+  </div>
+
+  <script>
+    async function loadUsers() {
+      const data = await SkyBound.apiRequest("/api/admin/users");
+      document.getElementById("users-grid").innerHTML = data.users.map(u => `
+        <div class="bg-white/[0.03] border border-white/10 rounded-3xl p-8 text-center space-y-4">
+          <h3 class="text-xl font-black text-white">${SkyBound.escapeHtml(u.username)}</h3>
+          <p class="text-xs text-slate-400 truncate">${SkyBound.escapeHtml(u.email)}</p>
+          <p class="text-[10px] font-black uppercase ${u.is_staff ? 'text-cyan-400' : 'text-slate-400'}">${u.is_staff ? 'ADMIN' : 'TRAVELER'} • ${u.is_active ? 'ACTIVE' : 'RESTRICTED'}</p>
+          <button data-toggle="${u.id}" class="w-full py-3 rounded-xl text-xs font-black uppercase ${u.is_active ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400'}">
+            ${u.is_active ? 'Restrict User' : 'Activate User'}
+          </button>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-toggle]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          try {
+            await SkyBound.apiRequest(`/api/admin/users/${btn.dataset.toggle}/toggle`, { method: "POST" });
+            await loadUsers();
+          } catch (err) {
+            alert(err.message);
+          }
+        });
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(true);
+      if (!user) return;
+      SkyBound.renderAdminShell("users");
+      await loadUsers();
+    });
+  </script>
+</body>
+</html>

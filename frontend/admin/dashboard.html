@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Operations Center | SkyBound Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] min-h-screen">
+  <header id="admin-header" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/40 backdrop-blur-2xl border-b border-white/10"></header>
+  <div class="flex pt-20 min-h-screen">
+    <aside id="admin-sidebar" class="w-64 border-r border-white/5 hidden lg:flex flex-col p-8 fixed h-[calc(100vh-80px)]"></aside>
+    <main class="flex-1 lg:ml-64 p-10 max-w-7xl mx-auto space-y-12">
+      <div class="flex justify-between items-end">
+        <h1 class="text-5xl font-black text-white">Operations <span class="text-cyan-400">Center</span></h1>
+        <a href="/admin/fleet.html" class="bg-cyan-400 text-cyan-950 px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest no-underline">Schedule Flight</a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="bg-white/[0.03] border border-white/10 p-8 rounded-3xl"><h4 id="stat-flights" class="text-4xl font-black text-white">0</h4><p class="text-[10px] uppercase tracking-widest text-slate-400 mt-2">Active Missions</p></div>
+        <div class="bg-white/[0.03] border border-white/10 p-8 rounded-3xl"><h4 id="stat-bookings" class="text-4xl font-black text-white">0</h4><p class="text-[10px] uppercase tracking-widest text-slate-400 mt-2">Total Reservations</p></div>
+        <div class="bg-white/[0.03] border border-white/10 p-8 rounded-3xl"><h4 id="stat-users" class="text-4xl font-black text-white">0</h4><p class="text-[10px] uppercase tracking-widest text-slate-400 mt-2">Active Travelers</p></div>
+        <div class="bg-white/[0.03] border border-white/10 p-8 rounded-3xl"><h4 id="stat-revenue" class="text-4xl font-black text-white">$0</h4><p class="text-[10px] uppercase tracking-widest text-slate-400 mt-2">Revenue</p></div>
+      </div>
+
+      <div class="bg-white/[0.02] border border-white/10 rounded-3xl overflow-hidden">
+        <div class="p-6 border-b border-white/10 flex justify-between items-center">
+          <h3 class="text-xl font-black text-white">Active Flight Directory</h3>
+          <input id="flight-filter" placeholder="Search Tail Number..." class="bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-xs text-white"/>
+        </div>
+        <table class="w-full text-left text-sm">
+          <thead><tr class="text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10"><th class="p-5">Flight</th><th class="p-5">Origin</th><th class="p-5">Destination</th><th class="p-5">Seats</th><th class="p-5">Price</th><th class="p-5 text-right">Actions</th></tr></thead>
+          <tbody id="flights-tbody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(true);
+      if (!user) return;
+      SkyBound.renderAdminShell("dashboard");
+
+      const data = await SkyBound.apiRequest("/api/admin/dashboard");
+      document.getElementById("stat-flights").textContent = data.flight_count;
+      document.getElementById("stat-bookings").textContent = data.booking_count;
+      document.getElementById("stat-users").textContent = data.user_count;
+      document.getElementById("stat-revenue").textContent = `$${data.total_revenue}`;
+
+      const tbody = document.getElementById("flights-tbody");
+      tbody.innerHTML = data.flights.map(f => `
+        <tr class="flight-row border-b border-white/5">
+          <td class="p-5 font-black text-cyan-400">${SkyBound.escapeHtml(f.flight_number)}</td>
+          <td class="p-5 text-slate-300">${SkyBound.escapeHtml(f.origin)}</td>
+          <td class="p-5 text-white font-bold">${SkyBound.escapeHtml(f.destination)}</td>
+          <td class="p-5">${SkyBound.escapeHtml(f.seats_available)}</td>
+          <td class="p-5 text-emerald-400 font-black">$${SkyBound.escapeHtml(f.price)}</td>
+          <td class="p-5 text-right"><a href="/admin/edit-flight.html?id=${encodeURIComponent(f.id)}" class="px-4 py-2 bg-white/5 rounded-xl text-cyan-400 text-xs font-bold no-underline">Manage</a></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("flight-filter").addEventListener("input", (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll(".flight-row").forEach(row => {
+          row.style.display = row.innerText.toLowerCase().includes(q) ? "" : "none";
+        });
+      });
+    });
+  </script>
+</body>
+</html>

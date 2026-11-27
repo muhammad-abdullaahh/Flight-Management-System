@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Contact | SkyBound</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] font-['Inter'] min-h-screen">
+  <nav id="skybound-nav" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/20 backdrop-blur-xl border-b border-white/5"></nav>
+
+  <main class="pt-32 pb-24 px-8 max-w-3xl mx-auto">
+    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">Get in <span class="text-indigo-400">Touch</span></h1>
+    <p class="text-slate-400 mb-8">Have questions? Send a message directly to our operations team.</p>
+
+    <div id="contact-status" class="hidden mb-6 p-4 rounded-2xl text-sm font-bold"></div>
+    <form id="contact-form" class="bg-white/[0.02] border border-white/10 p-8 rounded-[2.5rem] space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <input id="name" required placeholder="Your Name" class="bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+        <input id="email" type="email" required placeholder="Email Address" class="bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+      </div>
+      <select id="subject" class="w-full bg-slate-900 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm">
+        <option>Technical Support</option>
+        <option>Booking Inquiry</option>
+        <option>Refund Status</option>
+        <option>General Inquiry</option>
+      </select>
+      <textarea id="message" rows="5" required placeholder="Enter your message..." class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"></textarea>
+      <button type="submit" class="w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl font-black uppercase tracking-widest text-xs">Send Message</button>
+    </form>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      await SkyBound.syncSession();
+      SkyBound.renderNavbar("contact");
+
+      document.getElementById("contact-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const statusEl = document.getElementById("contact-status");
+        statusEl.classList.add("hidden");
+        try {
+          await SkyBound.apiRequest("/api/contact", {
+            method: "POST",
+            body: {
+              name: document.getElementById("name").value.trim(),
+              email: document.getElementById("email").value.trim(),
+              subject: document.getElementById("subject").value,
+              message: document.getElementById("message").value.trim(),
+            },
+          });
+          statusEl.className = "mb-6 p-4 rounded-2xl text-sm font-bold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400";
+          statusEl.textContent = "Message Sent! We will contact you soon.";
+          statusEl.classList.remove("hidden");
+          e.target.reset();
+        } catch (err) {
+          statusEl.className = "mb-6 p-4 rounded-2xl text-sm font-bold bg-rose-500/10 border border-rose-500/20 text-rose-400";
+          statusEl.textContent = err.message;
+          statusEl.classList.remove("hidden");
+        }
+      });
+    });
+  </script>
+</body>
+</html>

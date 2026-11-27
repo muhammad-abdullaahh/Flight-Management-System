@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Finalize Journey | SkyBound</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="/config.js"></script>
+  <script src="/js/api.js"></script>
+  <style>
+    .seat { aspect-ratio: 1/1; display: flex; align-items: center; justify-content: center; border-radius: 12px; cursor: pointer; font-size: 11px; font-weight: 800; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); }
+    .seat.selected { background: #6366f1; border-color: #818cf8; color: white; }
+    .seat.occupied { opacity: 0.2; cursor: not-allowed; text-decoration: line-through; }
+  </style>
+</head>
+<body class="bg-[#020617] text-[#dde4e5] font-['Inter'] min-h-screen">
+  <nav id="skybound-nav" class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-8 h-20 bg-black/20 backdrop-blur-xl border-b border-white/5"></nav>
+
+  <main class="pt-32 pb-24 px-8 max-w-6xl mx-auto">
+    <h1 class="text-5xl font-black text-white tracking-tighter mb-2">Finalize <span class="text-indigo-400">Journey</span></h1>
+    <p id="flight-summary" class="text-slate-400 mb-10">Loading flight details...</p>
+
+    <div id="book-error" class="hidden mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm font-bold"></div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+      <form id="booking-form" class="lg:col-span-5 bg-white/[0.02] border border-white/10 p-8 rounded-[2.5rem] space-y-6">
+        <h2 class="text-xl font-black text-white">Passenger Details</h2>
+        <input id="passenger_name" required placeholder="Legal Name" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+        <input id="passenger_email" type="email" required placeholder="Email Address" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+        <input id="passport" required placeholder="Passport or CNIC" class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm"/>
+
+        <h2 class="text-xl font-black text-white pt-4">Payment Method</h2>
+        <div class="grid grid-cols-3 gap-3">
+          <label class="cursor-pointer"><input type="radio" name="payment_method" value="card" checked class="mr-2"/>Card</label>
+          <label class="cursor-pointer"><input type="radio" name="payment_method" value="digital" class="mr-2"/>Digital</label>
+          <label class="cursor-pointer"><input type="radio" name="payment_method" value="swift" class="mr-2"/>Swift</label>
+        </div>
+
+        <input type="hidden" id="seat_number" value=""/>
+        <div class="pt-4 flex justify-between items-center">
+          <div>
+            <p class="text-[10px] text-slate-500 uppercase font-bold">Selected Seat</p>
+            <p id="display-seat" class="text-2xl font-black text-indigo-400">None</p>
+          </div>
+          <p id="display-price" class="text-2xl font-black text-white">$0</p>
+        </div>
+        <button type="submit" class="w-full py-5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl font-black uppercase tracking-widest text-xs">
+          Confirm Secure Passage
+        </button>
+      </form>
+
+      <div class="lg:col-span-7 bg-white/[0.02] border border-white/10 p-8 rounded-[2.5rem] space-y-8">
+        <h2 class="text-2xl font-black text-white">Deck Selection</h2>
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-widest text-amber-400 mb-3">Sky Suite</p>
+          <div id="seats-suite" class="grid grid-cols-4 gap-3"></div>
+        </div>
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">Premium</p>
+          <div id="seats-premium" class="grid grid-cols-4 gap-3"></div>
+        </div>
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">Main Cabin</p>
+          <div id="seats-main" class="grid grid-cols-4 gap-3"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let selectedSeat = "";
+    function renderSeatGroup(el, codes, occupiedSet) {
+      el.innerHTML = codes.map(code => {
+        const occ = occupiedSet.has(code);
+        if (!occ && !selectedSeat) selectedSeat = code;
+        const cls = occ ? "seat occupied" : (code === selectedSeat ? "seat selected" : "seat");
+        return `<button type="button" class="${cls}" data-seat="${code}" ${occ ? "disabled" : ""}>${code}</button>`;
+      }).join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = await SkyBound.requireAuth(false);
+      if (!user) return;
+      SkyBound.renderNavbar("search");
+
+      const flightId = new URLSearchParams(window.location.search).get("id");
+      if (!flightId) { window.location.href = "/search.html"; return; }
+
+      const data = await SkyBound.apiRequest(`/api/flights/${encodeURIComponent(flightId)}`);
+      const f = data.flight;
+      document.getElementById("flight-summary").textContent = `${f.flight_number} • ${f.origin} → ${f.destination} • ${f.seats_available} seats available`;
+      document.getElementById("display-price").textContent = `$${f.price}`;
+      document.getElementById("passenger_email").value = user.email || "";
+
+      const occupiedSet = new Set(data.occupied_seats || []);
+      renderSeatGroup(document.getElementById("seats-suite"), data.seat_layout.suite, occupiedSet);
+      renderSeatGroup(document.getElementById("seats-premium"), data.seat_layout.premium, occupiedSet);
+      renderSeatGroup(document.getElementById("seats-main"), data.seat_layout.main, occupiedSet);
+
+      document.getElementById("seat_number").value = selectedSeat;
+      document.getElementById("display-seat").textContent = selectedSeat || "Sold Out";
+
+      document.querySelectorAll(".seat:not(.occupied)").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".seat").forEach(s => s.classList.remove("selected"));
+          btn.classList.add("selected");
+          selectedSeat = btn.dataset.seat;
+          document.getElementById("seat_number").value = selectedSeat;
+          document.getElementById("display-seat").textContent = selectedSeat;
+        });
+      });
+
+      document.getElementById("booking-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById("book-error");
+        errBox.classList.add("hidden");
+        try {
+          const method = document.querySelector('input[name="payment_method"]:checked').value;
+          await SkyBound.apiRequest("/api/bookings", {
+            method: "POST",
+            body: {
+              flight_id: Number(flightId),
+              passenger_name: document.getElementById("passenger_name").value.trim(),
+              passenger_email: document.getElementById("passenger_email").value.trim(),
+              passport: document.getElementById("passport").value.trim(),
+              seat_number: document.getElementById("seat_number").value,
+              payment_method: method,
+            },
+          });
+          window.location.href = "/my-bookings.html";
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove("hidden");
+        }
+      });
+    });
+  </script>
+</body>
+</html>
