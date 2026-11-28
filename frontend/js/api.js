@@ -44,7 +44,13 @@
       headers["Authorization"] = `Bearer ${token}`;
     }
 
-    const res = await fetch(`${getApiBase()}${path}`, {
+    let cleanPath = path;
+    if (cleanPath.startsWith("/api/")) {
+      const [base, query] = cleanPath.split("?");
+      cleanPath = (base.endsWith("/") ? base : `${base}/`) + (query ? `?${query}` : "");
+    }
+
+    const res = await fetch(`${getApiBase()}${cleanPath}`, {
       method: options.method || "GET",
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
