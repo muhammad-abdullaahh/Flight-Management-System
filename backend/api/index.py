@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import urllib.parse
@@ -11,12 +12,27 @@ from core.http_app import app as _base_app  # noqa: E402
 
 def app(environ, start_response):
     """Vercel WSGI entrypoint that restores PATH_INFO from Vercel rewrites."""
+    qs = environ.get('QUERY_STRING', '')
+
+    # Diagnostic endpoint: ?debug=1
+    if 'debug=1' in qs:
+        headers = [('Content-Type', 'application/json; charset=utf-8'), ('Access-Control-Allow-Origin', '*')]
+        payload = {
+            'PATH_INFO': environ.get('PATH_INFO'),
+            'QUERY_STRING': environ.get('QUERY_STRING'),
+            'HTTP_X_MATCHED_PATH': environ.get('HTTP_X_MATCHED_PATH'),
+            'HTTP_X_FORWARDED_PATH': environ.get('HTTP_X_FORWARDED_PATH'),
+            'REQUEST_URI': environ.get('REQUEST_URI'),
+            'RAW_URI': environ.get('RAW_URI'),
+        }
+        start_response('200 OK', headers)
+        return [json.dumps(payload, indent=2).encode('utf-8')]
+
     path_info = environ.get('PATH_INFO', '')
 
-    # If Vercel rewrote the request to the handler file itself, recover the real route
-    if not path_info or path_info in ('/api/index.py', '/api/index', '/api'):
-        # 1. Check query parameter injected by vercel.json
-        qs = environ.get('QUERY_STRING', '')
+    # If Vercel rewrote the request to index.py, extract the real intended path
+    if not path_info or path_info.startswith('/api/index') or path_info == '/api':
+        # 1. Check query parameter injected by vercel.json rewrite
         if '__path__' in qs:
             parsed = urllib.parse.parse_qs(qs, keep_blank_values=True)
             candidate = parsed.pop('__path__', [''])[0]
@@ -25,7 +41,7 @@ def app(environ, start_response):
                 environ['QUERY_STRING'] = urllib.parse.urlencode([(k, v) for k, vs in parsed.items() for v in vs])
                 return _base_app(environ, start_response)
 
-        # 2. Check headers passed by Vercel's routing layer
+        # 2. Check headers forwarded by Vercel
         real_path = (
             environ.get('HTTP_X_FORWARDED_PATH') or
             environ.get('HTTP_X_VERCEL_FORWARDED_PATH') or
@@ -33,10 +49,9 @@ def app(environ, start_response):
             environ.get('RAW_URI', '').split('?')[0] or
             environ.get('REQUEST_URI', '').split('?')[0]
         )
-        if real_path and real_path not in ('/api/index.py', '/api/index', '/api'):
+        if real_path and not real_path.startswith('/api/index'):
             environ['PATH_INFO'] = real_path if real_path.startswith('/') else '/' + real_path
         else:
-            # Check route matches header: e.g. 1=api/health
             route_matches = environ.get('HTTP_X_NOW_ROUTE_MATCHES', '')
             for part in route_matches.split('&'):
                 if part.startswith('1='):
