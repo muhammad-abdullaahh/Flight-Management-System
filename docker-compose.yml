@@ -1,0 +1,21 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: skybound-backend
+    ports:
+      - "8081:8081"
+    environment:
+      - PORT=8081
+      # Supabase PostgreSQL connection string (Transaction/Session Pooler)
+      - DATABASE_URL=${DATABASE_URL:-}
+      # Allowed CORS origin: set to your Vercel frontend URL once deployed
+      - FRONTEND_URL=${FRONTEND_URL:-*}
+      # Initial Admin user configuration
+      - SKYBOUND_ADMIN_USERNAME=${SKYBOUND_ADMIN_USERNAME:-admin}
+      - SKYBOUND_ADMIN_EMAIL=${SKYBOUND_ADMIN_EMAIL:-admin@skybound.aero}
+      - SKYBOUND_ADMIN_PASSWORD=${SKYBOUND_ADMIN_PASSWORD:-AdminPass123!}
+      # Set to 1 in production with HTTPS
+      - SKYBOUND_COOKIE_SECURE=${SKYBOUND_COOKIE_SECURE:-0}
+    restart: unless-stopped
